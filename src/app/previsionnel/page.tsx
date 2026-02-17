@@ -2,14 +2,14 @@
 
 import React, { useMemo, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine } from "recharts";
-import { useFinanceStore, getTotalBalance } from "@/lib/store";
+import { useFinanceStore, getBalanceAtDate } from "@/lib/store";
 import { formatCurrency } from "@/lib/utils/currency";
 import { calculateForecast } from "@/lib/utils/forecast";
+import { getAccountIcon } from "@/lib/icons";
 
 type PeriodOption = "30" | "60" | "90" | "180" | "365";
 
@@ -38,7 +38,7 @@ export default function ForecastPage() {
   const [accountFilter, setAccountFilter] = useState<string>("all");
 
   const daysCount = parseInt(period);
-  const lowBalanceThreshold = 200000; // 2000€
+  const lowBalanceThreshold = 200000;
 
   const forecast = useMemo(() => {
     if (accounts.length === 0) return [];
@@ -53,9 +53,9 @@ export default function ForecastPage() {
   }, [accounts, transactions, recurringTransactions, daysCount, accountFilter]);
 
   const currentBalance = useMemo(() => {
-    if (accountFilter === "all") return getTotalBalance(accounts, transactions);
+    if (accountFilter === "all") return getBalanceAtDate(accounts, transactions, new Date());
     const filteredAccounts = accounts.filter(a => a.id === accountFilter);
-    return getTotalBalance(filteredAccounts, transactions.filter(t => t.accountId === accountFilter));
+    return getBalanceAtDate(filteredAccounts, transactions.filter(t => t.accountId === accountFilter), new Date());
   }, [accounts, transactions, accountFilter]);
 
   const endDayBalance = forecast.length > 0 ? forecast[forecast.length - 1].dailyBalance : currentBalance;
@@ -83,16 +83,16 @@ export default function ForecastPage() {
   const chartData = useMemo(() => {
     return forecast.map(day => ({
       date: formatDateFrench(day.date),
-      balance: Math.round(day.dailyBalance / 100), // Convert to euros for chart
+      balance: Math.round(day.dailyBalance / 100),
       fullDate: day.date,
     }));
   }, [forecast]);
 
   if (accounts.length === 0) {
     return (
-      <div className="min-h-screen bg-background p-6">
+      <div>
         <div className="text-center py-12">
-          <h1 className="text-2xl font-bold mb-2">Prévisionnel financier</h1>
+          <h1 className="text-3xl font-bold mb-2">Prévisionnel financier</h1>
           <p className="text-muted-foreground">Aucun compte configuré. Créez un compte pour voir vos prévisions.</p>
         </div>
       </div>
@@ -100,12 +100,12 @@ export default function ForecastPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background p-6">
+    <div className="space-y-6">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <div className="mb-8">
           <h1 className="text-3xl font-bold mb-6">Prévisionnel financier</h1>
-          <div className="flex gap-4 items-end">
+          <div className="flex flex-col sm:flex-row gap-4 sm:items-end">
             <div className="flex-1">
               <label className="text-sm font-medium text-muted-foreground mb-2 block">Période</label>
               <Select value={period} onValueChange={(value) => setPeriod(value as PeriodOption)}>
@@ -129,11 +129,17 @@ export default function ForecastPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les comptes</SelectItem>
-                  {accounts.map(acc => (
-                    <SelectItem key={acc.id} value={acc.id}>
-                      {acc.emoji} {acc.name}
-                    </SelectItem>
-                  ))}
+                  {accounts.map(acc => {
+                    const AccIcon = getAccountIcon(acc.emoji);
+                    return (
+                      <SelectItem key={acc.id} value={acc.id}>
+                        <span className="flex items-center gap-2">
+                          <AccIcon className="w-3.5 h-3.5" style={{ color: acc.color }} />
+                          {acc.name}
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             </div>
@@ -141,21 +147,21 @@ export default function ForecastPage() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-4 gap-4 mb-8">
-          <Card className="p-4 bg-card border-border">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
+          <Card className="p-4 rounded-2xl bg-card border-border">
             <p className="text-xs font-medium text-muted-foreground mb-1">Solde actuel</p>
             <p className="text-2xl font-bold">{formatCurrency(currentBalance)}</p>
           </Card>
-          <Card className="p-4 bg-card border-border">
+          <Card className="p-4 rounded-2xl bg-card border-border">
             <p className="text-xs font-medium text-muted-foreground mb-1">Solde dans {period} j</p>
             <p className="text-2xl font-bold">{formatCurrency(endDayBalance)}</p>
           </Card>
-          <Card className="p-4 bg-card border-border">
+          <Card className="p-4 rounded-2xl bg-card border-border">
             <p className="text-xs font-medium text-muted-foreground mb-1">Solde minimum</p>
             <p className="text-2xl font-bold">{formatCurrency(minBalance.balance)}</p>
             <p className="text-xs text-muted-foreground mt-1">{formatDateFrench(minBalance.date)}</p>
           </Card>
-          <Card className={`p-4 border ${negativeAlert ? "bg-red-950/20 border-red-700/30" : "bg-card border-border"}`}>
+          <Card className={`p-4 rounded-2xl border ${negativeAlert ? "bg-red-950/20 border-red-700/30" : "bg-card border-border"}`}>
             <p className="text-xs font-medium mb-1">{negativeAlert ? "Attention" : "État"}</p>
             {negativeAlert ? (
               <p className="text-sm font-medium text-red-500">Solde négatif prévu le {formatDateFrench(negativeAlert)}</p>
@@ -166,9 +172,9 @@ export default function ForecastPage() {
         </div>
 
         {/* Chart */}
-        <Card className="p-6 bg-card border-border mb-8">
+        <Card className="p-4 md:p-6 rounded-2xl bg-card border-border mb-6 md:mb-8">
           <h2 className="text-lg font-semibold mb-4">Évolution du solde</h2>
-          <ResponsiveContainer width="100%" height={384}>
+          <ResponsiveContainer width="100%" height={280}>
             <AreaChart data={chartData} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
@@ -223,7 +229,7 @@ export default function ForecastPage() {
         </Card>
 
         {/* Timeline Table */}
-        <Card className="p-6 bg-card border-border">
+        <Card className="p-4 md:p-6 rounded-2xl bg-card border-border">
           <h2 className="text-lg font-semibold mb-4">Timeline détaillée</h2>
           <div className="overflow-x-auto">
             <Table>

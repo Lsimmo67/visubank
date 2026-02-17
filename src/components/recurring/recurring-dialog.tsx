@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useFinanceStore } from "@/lib/store";
 import { RecurringTransaction } from "@/lib/types";
-import { v4 as uuidv4 } from "uuid";
 import {
   Dialog,
   DialogContent,
@@ -31,6 +30,7 @@ import {
 } from "@/components/ui/popover";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { getCategoryIcon, getAccountIcon } from "@/lib/icons";
 
 interface RecurringDialogProps {
   open: boolean;
@@ -121,7 +121,12 @@ export default function RecurringDialog({
   const categories =
     type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
 
-  useEffect(() => {
+  // Reset form when initialData changes (using key prop on Dialog would be ideal,
+  // but this keeps compatibility with the existing open/close pattern)
+  const dataId = initialData?.id ?? "";
+  const [prevDataId, setPrevDataId] = useState(dataId);
+  if (dataId !== prevDataId) {
+    setPrevDataId(dataId);
     if (initialData) {
       setType(initialData.type);
       setAccountId(initialData.accountId);
@@ -135,12 +140,13 @@ export default function RecurringDialog({
       setDayOfMonth(initialData.dayOfMonth?.toString() || "1");
       setDayOfWeek(initialData.dayOfWeek?.toString() || "1");
     }
-  }, [initialData, open]);
+  }
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!accountId || !amount || !label || !category || !startDate) {
+      alert("Veuillez remplir tous les champs obligatoires");
       return;
     }
 
@@ -219,11 +225,17 @@ export default function RecurringDialog({
                 <SelectValue placeholder="Sélectionner un compte" />
               </SelectTrigger>
               <SelectContent>
-                {accounts.map((acc) => (
-                  <SelectItem key={acc.id} value={acc.id}>
-                    {acc.emoji} {acc.name}
-                  </SelectItem>
-                ))}
+                {accounts.map((acc) => {
+                  const AccIcon = getAccountIcon(acc.emoji);
+                  return (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <span className="flex items-center gap-2">
+                        <AccIcon className="w-3.5 h-3.5" style={{ color: acc.color }} />
+                        {acc.name}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -270,11 +282,17 @@ export default function RecurringDialog({
                 <SelectValue placeholder="Sélectionner une catégorie" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((cat) => (
-                  <SelectItem key={cat} value={cat}>
-                    {cat}
-                  </SelectItem>
-                ))}
+                {categories.map((cat) => {
+                  const { icon: CatIcon, color } = getCategoryIcon(cat);
+                  return (
+                    <SelectItem key={cat} value={cat}>
+                      <span className="flex items-center gap-2">
+                        <CatIcon className="w-3.5 h-3.5" style={{ color }} />
+                        {cat}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

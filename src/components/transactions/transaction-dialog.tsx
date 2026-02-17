@@ -22,33 +22,34 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useFinanceStore } from "@/lib/store";
-import { Transaction, TransactionType } from "@/lib/types";
+import { Transaction } from "@/lib/types";
+import { getCategoryIcon, getAccountIcon } from "@/lib/icons";
 
 const EXPENSE_CATEGORIES = [
-  { emoji: "🏠", label: "Logement" },
-  { emoji: "🚗", label: "Transport" },
-  { emoji: "🍔", label: "Alimentation" },
-  { emoji: "💡", label: "Énergie" },
-  { emoji: "📱", label: "Télécom" },
-  { emoji: "🎭", label: "Loisirs" },
-  { emoji: "👕", label: "Shopping" },
-  { emoji: "🏥", label: "Santé" },
-  { emoji: "📚", label: "Formation" },
-  { emoji: "💼", label: "Professionnel" },
-  { emoji: "🏦", label: "Banque" },
-  { emoji: "📦", label: "Abonnements" },
-  { emoji: "❓", label: "Autre" },
+  "Logement",
+  "Transport",
+  "Alimentation",
+  "Énergie",
+  "Télécom",
+  "Loisirs",
+  "Shopping",
+  "Santé",
+  "Formation",
+  "Professionnel",
+  "Banque",
+  "Abonnements",
+  "Autre",
 ];
 
 const INCOME_CATEGORIES = [
-  { emoji: "💼", label: "Salaire" },
-  { emoji: "🏢", label: "Freelance" },
-  { emoji: "💰", label: "Investissements" },
-  { emoji: "🏠", label: "Loyers" },
-  { emoji: "🎁", label: "Cadeaux" },
-  { emoji: "💸", label: "Remboursements" },
-  { emoji: "📈", label: "Plus-values" },
-  { emoji: "❓", label: "Autre" },
+  "Salaire",
+  "Freelance",
+  "Investissements",
+  "Loyers",
+  "Cadeaux",
+  "Remboursements",
+  "Plus-values",
+  "Autre",
 ];
 
 interface TransactionDialogProps {
@@ -72,9 +73,9 @@ export function TransactionDialog({
 
   const [formData, setFormData] = React.useState({
     accountId: transaction?.accountId || accounts[0]?.id || "",
-    amount: transaction ? Math.abs(transaction.amount) : 0,
+    amount: transaction ? Math.abs(transaction.amount) / 100 : 0,
     label: transaction?.description || "",
-    category: transaction?.category || categories[0].label,
+    category: transaction?.category || categories[0],
     date: transaction?.date
       ? new Date(transaction.date).toISOString().split("T")[0]
       : new Date().toISOString().split("T")[0],
@@ -88,10 +89,11 @@ export function TransactionDialog({
       return;
     }
 
+    const amountInCents = Math.round(Math.abs(formData.amount) * 100);
     const amount =
       type === "expense"
-        ? -Math.abs(formData.amount)
-        : Math.abs(formData.amount);
+        ? -amountInCents
+        : amountInCents;
 
     const transactionData: Transaction = {
       id: transaction?.id || uuidv4(),
@@ -144,11 +146,17 @@ export function TransactionDialog({
                 <SelectValue placeholder="Sélectionner un compte" />
               </SelectTrigger>
               <SelectContent>
-                {accounts.map((acc) => (
-                  <SelectItem key={acc.id} value={acc.id}>
-                    {acc.emoji} {acc.name}
-                  </SelectItem>
-                ))}
+                {accounts.map((acc) => {
+                  const AccIcon = getAccountIcon(acc.emoji);
+                  return (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <span className="flex items-center gap-2">
+                        <AccIcon className="w-3.5 h-3.5" style={{ color: acc.color }} />
+                        {acc.name}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
@@ -195,11 +203,17 @@ export function TransactionDialog({
                 <SelectValue placeholder="Sélectionner une catégorie" />
               </SelectTrigger>
               <SelectContent>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.label} value={cat.label}>
-                    {cat.emoji} {cat.label}
-                  </SelectItem>
-                ))}
+                {categories.map((cat) => {
+                  const { icon: CatIcon, color } = getCategoryIcon(cat);
+                  return (
+                    <SelectItem key={cat} value={cat}>
+                      <span className="flex items-center gap-2">
+                        <CatIcon className="w-3.5 h-3.5" style={{ color }} />
+                        {cat}
+                      </span>
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>

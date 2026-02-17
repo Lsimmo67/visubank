@@ -16,6 +16,7 @@ import { Transaction } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils/currency";
 import { formatDate } from "@/lib/utils/date";
 import { TransactionDialog } from "./transaction-dialog";
+import { getCategoryIcon, getAccountIcon } from "@/lib/icons";
 
 interface TransactionSheetProps {
   transaction: Transaction | null;
@@ -35,6 +36,7 @@ export function TransactionSheet({
   if (!transaction) return null;
 
   const account = accounts.find((acc) => acc.id === transaction.accountId);
+  const { icon: CatIcon, color: catColor } = getCategoryIcon(transaction.category);
 
   const handleDelete = () => {
     if (
@@ -47,9 +49,6 @@ export function TransactionSheet({
       onTransactionUpdated?.();
     }
   };
-
-  const categoryEmoji = transaction.category.charAt(0);
-  const categoryLabel = transaction.category;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -92,9 +91,17 @@ export function TransactionSheet({
               <span className="text-sm font-medium text-muted-foreground">
                 Compte
               </span>
-              <p className="text-base font-semibold">
-                {account?.emoji} {account?.name}
-              </p>
+              {account && (() => {
+                const AccIcon = getAccountIcon(account.emoji);
+                return (
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full flex items-center justify-center" style={{ backgroundColor: account.color + "33" }}>
+                      <AccIcon className="w-3 h-3" style={{ color: account.color }} />
+                    </div>
+                    <span className="text-base font-semibold">{account.name}</span>
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
@@ -104,9 +111,17 @@ export function TransactionSheet({
             <span className="text-sm font-medium text-muted-foreground">
               Catégorie
             </span>
-            <Badge variant="outline" className="w-fit">
-              {categoryLabel}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <div
+                className="w-7 h-7 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: catColor + "20" }}
+              >
+                <CatIcon className="w-3.5 h-3.5" style={{ color: catColor }} />
+              </div>
+              <Badge variant="outline" className="w-fit">
+                {transaction.category}
+              </Badge>
+            </div>
           </div>
 
           {transaction.notes && (

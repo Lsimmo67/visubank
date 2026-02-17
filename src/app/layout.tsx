@@ -3,6 +3,7 @@ import { DM_Sans, IBM_Plex_Sans, JetBrains_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Toaster } from "@/components/ui/sonner";
 import { Sidebar } from "@/components/layout/sidebar";
+import { BottomNav } from "@/components/layout/bottom-nav";
 import "./globals.css";
 
 const dmSans = DM_Sans({
@@ -26,6 +27,15 @@ const jetbrains = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "STRAS Finance",
   description: "Gestion finances personnelles & professionnelles avec prévisionnel",
+  icons: {
+    icon: "/favicon.svg",
+  },
+  metadataBase: new URL("https://stras-finance.vercel.app"),
+  openGraph: {
+    title: "STRAS Finance",
+    description: "Gestion finances personnelles & professionnelles avec prévisionnel",
+    type: "website",
+  },
 };
 
 export default function RootLayout({
@@ -41,12 +51,13 @@ export default function RootLayout({
         <TooltipProvider>
           <div className="flex h-screen overflow-hidden">
             <Sidebar />
-            <main className="flex-1 overflow-y-auto">
-              <div className="p-8">
+            <main className="flex-1 overflow-y-auto pb-20 lg:pb-0">
+              <div className="p-4 md:p-6 lg:p-8">
                 {children}
               </div>
             </main>
           </div>
+          <BottomNav />
           <Toaster />
         </TooltipProvider>
       </body>

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Account, AccountType } from "@/lib/types";
 import { useFinanceStore } from "@/lib/store";
+import { ACCOUNT_ICON_OPTIONS } from "@/lib/icons";
 
 const ACCOUNT_TYPES: { value: AccountType; label: string }[] = [
   { value: "checking", label: "Courant" },
@@ -40,8 +41,6 @@ const COLORS = [
   "#F97316",
 ];
 
-const EMOJIS = ["🏦", "💳", "💰", "🏠", "🚗", "📱", "💼", "🎯", "🏢", "💎", "🌟", "🎪"];
-
 interface AccountDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -59,7 +58,7 @@ export function AccountDialog({
     account ? String(account.balance / 100) : ""
   );
   const [color, setColor] = useState(account?.color || COLORS[0]);
-  const [emoji, setEmoji] = useState(account?.emoji || EMOJIS[0]);
+  const [emoji, setEmoji] = useState(account?.emoji || ACCOUNT_ICON_OPTIONS[0].key);
 
   const { addAccount, updateAccount } = useFinanceStore();
 
@@ -98,7 +97,7 @@ export function AccountDialog({
     setType("checking");
     setBalance("");
     setColor(COLORS[0]);
-    setEmoji(EMOJIS[0]);
+    setEmoji(ACCOUNT_ICON_OPTIONS[0].key);
   };
 
   const handleOpenChange = (newOpen: boolean) => {
@@ -178,21 +177,25 @@ export function AccountDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Icône emoji</Label>
+            <Label>Icône</Label>
             <div className="grid grid-cols-6 gap-2">
-              {EMOJIS.map((e) => (
-                <button
-                  key={e}
-                  onClick={() => setEmoji(e)}
-                  className={`text-2xl p-2 rounded-lg transition-colors ${
-                    emoji === e
-                      ? "bg-indigo-600/20 border border-indigo-600"
-                      : "hover:bg-muted border border-border"
-                  }`}
-                >
-                  {e}
-                </button>
-              ))}
+              {ACCOUNT_ICON_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                return (
+                  <button
+                    key={opt.key}
+                    onClick={() => setEmoji(opt.key)}
+                    className={`flex flex-col items-center gap-1 p-2 rounded-xl transition-colors ${
+                      emoji === opt.key
+                        ? "bg-indigo-600/20 border border-indigo-600"
+                        : "hover:bg-muted border border-border"
+                    }`}
+                  >
+                    <Icon className="w-5 h-5 text-foreground" />
+                    <span className="text-[9px] text-muted-foreground leading-tight">{opt.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

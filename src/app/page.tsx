@@ -5,47 +5,16 @@ import Link from "next/link";
 import {
   AreaChart,
   Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
 } from "recharts";
-import { useFinanceStore, getTotalBalance } from "@/lib/store";
+import { useFinanceStore, getBalanceAtDate, getAccountBalanceAtDate } from "@/lib/store";
 import { formatCurrency } from "@/lib/utils/currency";
 import { formatDate } from "@/lib/utils/date";
 import { getNextOccurrence } from "@/lib/utils/recurring";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ArrowUpRight, ArrowDownLeft, TrendingUp } from "lucide-react";
-
-const CHART_COLORS = [
-  "#6366F1",
-  "#10B981",
-  "#F59E0B",
-  "#EF4444",
-  "#8B5CF6",
-  "#EC4899",
-  "#06B6D4",
-  "#F97316",
-];
-
-const CATEGORY_EMOJIS: Record<string, string> = {
-  "Épicerie": "🛒",
-  "Restaurants": "🍽️",
-  "Transport": "🚗",
-  "Loisirs": "🎮",
-  "Santé": "💊",
-  "Maison": "🏠",
-  "Utilities": "💡",
-  "Salaire": "💰",
-  "Freelance": "💻",
-  "Investissements": "📈",
-  "Autres": "•",
-};
+import { calculateForecast } from "@/lib/utils/forecast";
+import { getCategoryIcon, getAccountIcon } from "@/lib/icons";
+import { ArrowDownLeft, ArrowUpRight, TrendingUp } from "lucide-react";
 
 export default function Dashboard() {
   const { accounts, transactions, recurringTransactions } = useFinanceStore();
@@ -53,8 +22,7 @@ export default function Dashboard() {
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
-  // Calculate metrics
-  const totalBalance = getTotalBalance(accounts, transactions);
+  const totalBalance = getBalanceAtDate(accounts, transactions, new Date());
 
   const currentMonthTransactions = transactions.filter((t) => {
     const transDate = new Date(t.date);
@@ -67,83 +35,65 @@ export default function Dashboard() {
 
   const monthlyExpenses = currentMonthTransactions
     .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
+    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
 
   const monthlyBalance = monthlyIncome - monthlyExpenses;
 
-  // Balance evolution data (last 6 months)
+  const accountBalances = accounts.map((account) => ({
+    ...account,
+    currentBalance: getAccountBalanceAtDate(accounts, transactions, account.id, now),
+  }));
+
   const balanceEvolution = useMemo(() => {
-    const data: Array<{ date: string; balance: number; displayDate: string }> =
-      [];
-    const endDate = new Date(now);
-    endDate.setHours(23, 59, 59, 999);
+    const data: Array<{ date: string; balanceReal?: number; balanceForecast?: number }> = [];
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
 
-    for (let i = 180; i >= 0; i--) {
-      const date = new Date(endDate);
+    for (let i = 30; i >= 0; i--) {
+      const date = new Date(todayDate);
       date.setDate(date.getDate() - i);
+      date.setHours(23, 59, 59, 999);
 
-      // Calculate balance at this date
       let balance = 0;
       for (const account of accounts) {
         let accountBalance = account.balance;
         for (const tx of transactions) {
           const txDate = new Date(tx.date);
           if (txDate <= date && tx.accountId === account.id) {
-            if (tx.type === "income") {
-              accountBalance += tx.amount;
-            } else {
-              accountBalance -= tx.amount;
-            }
+            accountBalance += tx.amount;
           }
         }
         balance += accountBalance;
       }
 
-      const dateStr = date.toISOString().split("T")[0];
-      const day = date.getDate();
-      const monthStr = ["Jan", "Fév", "Mar", "Avr", "Mai", "Jun", "Jul", "Aoû", "Sep", "Oct", "Nov", "Déc"][
-        date.getMonth()
-      ];
-
       data.push({
-        date: dateStr,
-        balance: Math.round(balance / 100),
-        displayDate: `${day} ${monthStr}`,
+        date: date.toISOString().split("T")[0],
+        balanceReal: Math.round(balance / 100),
+      });
+    }
+
+    if (data.length > 0) {
+      data[data.length - 1].balanceForecast = data[data.length - 1].balanceReal;
+    }
+
+    const forecastData = calculateForecast(accounts, transactions, recurringTransactions, 31);
+    for (let i = 1; i < forecastData.length; i++) {
+      const day = forecastData[i];
+      data.push({
+        date: day.date,
+        balanceForecast: Math.round(day.dailyBalance / 100),
       });
     }
 
     return data;
-  }, [accounts, transactions, now]);
+  }, [accounts, transactions, recurringTransactions]);
 
-  // Expense breakdown by category
-  const expensesByCategory = useMemo(() => {
-    const breakdown: Record<string, number> = {};
-
-    currentMonthTransactions
-      .filter((t) => t.type === "expense")
-      .forEach((t) => {
-        breakdown[t.category] = (breakdown[t.category] || 0) + t.amount;
-      });
-
-    return Object.entries(breakdown)
-      .sort((a, b) => b[1] - a[1])
-      .map(([category, amount], index) => ({
-        name: category,
-        value: Math.round(amount / 100),
-        color: CHART_COLORS[index % CHART_COLORS.length],
-      }));
-  }, [currentMonthTransactions]);
-
-  // Last 10 transactions
   const lastTransactions = useMemo(() => {
     return [...transactions]
-      .sort(
-        (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
-      )
-      .slice(0, 10);
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 5);
   }, [transactions]);
 
-  // Next 5 recurring transactions
   const nextRecurringTransactions = useMemo(() => {
     return recurringTransactions
       .filter((r) => r.isActive)
@@ -157,10 +107,9 @@ export default function Dashboard() {
         const dateB = b.nextOccurrence.split("/").reverse().join("-");
         return dateA.localeCompare(dateB);
       })
-      .slice(0, 5);
+      .slice(0, 3);
   }, [recurringTransactions]);
 
-  // Empty state
   if (accounts.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh]">
@@ -181,314 +130,200 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold">Tableau de bord</h1>
-        <p className="text-muted-foreground mt-2">
-          Bienvenue sur STRAS Finance — {formatDate(new Date().toISOString())}
+    <div className="space-y-6">
+      <h1 className="text-3xl font-bold">Accueil</h1>
+
+      {/* Total balance centered */}
+      <div className="text-center py-2">
+        <p className="text-sm text-muted-foreground mb-1">Solde total</p>
+        <p className="text-4xl font-mono font-bold">{formatCurrency(totalBalance)}</p>
+        <p className={`text-sm mt-1 ${monthlyBalance >= 0 ? "text-green-500" : "text-red-500"}`}>
+          {monthlyBalance >= 0 ? "+" : ""}{formatCurrency(monthlyBalance)} ce mois
         </p>
       </div>
 
-      {/* ROW 1: 4 Metric Cards */}
-      <div className="grid grid-cols-4 gap-4">
-        {/* Total Balance */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Solde total
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="font-mono text-2xl font-bold">
-              {formatCurrency(totalBalance)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Tous les comptes
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Monthly Income */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-              Revenus ce mois
-              <ArrowUpRight className="w-4 h-4 text-green-500" />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="font-mono text-2xl font-bold text-green-500">
-              {formatCurrency(monthlyIncome)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {currentMonthTransactions.filter((t) => t.type === "income").length} transactions
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Monthly Expenses */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-              Dépenses ce mois
-              <ArrowDownLeft className="w-4 h-4 text-red-500" />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="font-mono text-2xl font-bold text-red-500">
-              {formatCurrency(monthlyExpenses)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {currentMonthTransactions.filter((t) => t.type === "expense").length} transactions
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* Monthly Balance */}
-        <Card className="bg-card border-border">
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center justify-between text-sm font-medium text-muted-foreground">
-              Bilan du mois
-              <TrendingUp
-                className={`w-4 h-4 ${monthlyBalance >= 0 ? "text-green-500" : "text-red-500"}`}
+      {/* Compact chart */}
+      {balanceEvolution.length > 0 && (
+        <div className="rounded-2xl bg-card p-3">
+          <ResponsiveContainer width="100%" height={180}>
+            <AreaChart data={balanceEvolution}>
+              <defs>
+                <linearGradient id="colorBalanceDash" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
+                </linearGradient>
+                <linearGradient id="colorForecastDash" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#6366F1" stopOpacity={0.15} />
+                  <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: "#27272a",
+                  border: "1px solid #3f3f46",
+                  borderRadius: "8px",
+                  color: "#fafafa",
+                  fontSize: "12px",
+                }}
+                formatter={(value, name) => [
+                  formatCurrency(Number(value ?? 0) * 100),
+                  name === "balanceForecast" ? "Prévision" : "Solde",
+                ]}
               />
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div
-              className={`font-mono text-2xl font-bold ${
-                monthlyBalance >= 0 ? "text-green-500" : "text-red-500"
-              }`}
-            >
-              {formatCurrency(monthlyBalance)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {monthlyBalance >= 0 ? "Excédent" : "Déficit"}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* ROW 2: Charts (60/40) */}
-      <div className="grid grid-cols-3 gap-6">
-        {/* Balance Evolution Chart */}
-        <div className="col-span-2">
-          <Card className="bg-card border-border">
-            <CardHeader>
-              <CardTitle>Évolution du solde</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {balanceEvolution.length > 0 ? (
-                <ResponsiveContainer width="100%" height={300}>
-                  <AreaChart data={balanceEvolution}>
-                    <defs>
-                      <linearGradient id="colorBalance" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
-                        <stop offset="95%" stopColor="#6366F1" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke="#3f3f46"
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="displayDate"
-                      stroke="#a1a1aa"
-                      style={{ fontSize: "12px" }}
-                      tick={{ fill: "#a1a1aa" }}
-                    />
-                    <YAxis
-                      stroke="#a1a1aa"
-                      style={{ fontSize: "12px" }}
-                      tick={{ fill: "#a1a1aa" }}
-                      tickFormatter={(value) => `${(value / 1000).toFixed(0)}k`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#27272a",
-                        border: "1px solid #3f3f46",
-                        borderRadius: "8px",
-                        color: "#fafafa",
-                      }}
-                      formatter={(value) => formatCurrency(Number(value) * 100)}
-                      labelStyle={{ color: "#a1a1aa" }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="balance"
-                      stroke="#6366F1"
-                      fillOpacity={1}
-                      fill="url(#colorBalance)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-                  Aucune donnée disponible
-                </div>
-              )}
-            </CardContent>
-          </Card>
+              <Area
+                type="monotone"
+                dataKey="balanceReal"
+                stroke="#6366F1"
+                strokeWidth={2}
+                fillOpacity={1}
+                fill="url(#colorBalanceDash)"
+                connectNulls={false}
+              />
+              <Area
+                type="monotone"
+                dataKey="balanceForecast"
+                stroke="#6366F1"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                fillOpacity={1}
+                fill="url(#colorForecastDash)"
+                connectNulls={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
         </div>
+      )}
 
-        {/* Expense Breakdown */}
-        <Card className="bg-card border-border">
-          <CardHeader>
-            <CardTitle>Répartition des dépenses</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {expensesByCategory.length > 0 ? (
-              <div className="space-y-4">
-                <ResponsiveContainer width="100%" height={200}>
-                  <PieChart>
-                    <Pie
-                      data={expensesByCategory}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={2}
-                      dataKey="value"
-                    >
-                      {expensesByCategory.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="space-y-2 text-sm">
-                  {expensesByCategory.map((cat, idx) => (
-                    <div key={idx} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="w-3 h-3 rounded-full"
-                          style={{ backgroundColor: cat.color }}
-                        />
-                        <span className="text-muted-foreground">{cat.name}</span>
-                      </div>
-                      <span className="font-mono font-medium text-foreground">
-                        {formatCurrency(cat.value * 100)}
-                      </span>
-                    </div>
-                  ))}
+      {/* Account cards grid */}
+      <div>
+        <h2 className="text-sm font-medium text-muted-foreground mb-3">Mes comptes</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {accountBalances.map((account) => {
+            const AccountIcon = getAccountIcon(account.emoji);
+            return (
+              <Link
+                key={account.id}
+                href="/comptes"
+                className="rounded-2xl p-4 h-24 flex flex-col justify-between transition-transform hover:scale-[1.02]"
+                style={{ backgroundColor: account.color }}
+              >
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center">
+                    <AccountIcon className="w-3.5 h-3.5 text-white" />
+                  </div>
+                  <span className="text-sm font-medium text-white/90 truncate">{account.name}</span>
                 </div>
-              </div>
-            ) : (
-              <div className="h-[200px] flex items-center justify-center text-muted-foreground">
-                Aucune dépense ce mois
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                <p className="text-lg font-mono font-bold text-white">
+                  {formatCurrency(account.currentBalance)}
+                </p>
+              </Link>
+            );
+          })}
+        </div>
       </div>
 
-      {/* ROW 3: Transactions & Recurring */}
-      <div className="grid grid-cols-2 gap-6">
-        {/* Last Transactions */}
-        <Card className="bg-card border-border">
-          <CardHeader>
-            <CardTitle>Dernières transactions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {lastTransactions.length > 0 ? (
-              <div className="space-y-3">
-                {lastTransactions.map((tx) => {
-                  const account = accounts.find((a) => a.id === tx.accountId);
-                  const emoji = CATEGORY_EMOJIS[tx.category] || "•";
-                  const isIncome = tx.type === "income";
-
-                  return (
-                    <div
-                      key={tx.id}
-                      className="flex items-center justify-between py-2 text-sm border-b border-border last:border-0"
-                    >
-                      <div className="flex items-center gap-3 flex-1">
-                        <span className="text-lg">{emoji}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-foreground truncate">{tx.description}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDate(tx.date.toString())} • {account?.name}
-                          </p>
-                        </div>
-                      </div>
-                      <div
-                        className={`font-mono font-medium text-right whitespace-nowrap ml-2 ${
-                          isIncome ? "text-green-500" : "text-foreground"
-                        }`}
-                      >
-                        {isIncome ? "+" : "-"}
-                        {formatCurrency(tx.amount)}
-                      </div>
-                    </div>
-                  );
-                })}
-                <Link
-                  href="/depenses"
-                  className="inline-flex items-center text-sm text-indigo-500 hover:text-indigo-400 mt-4"
-                >
-                  Voir tout →
-                </Link>
-              </div>
-            ) : (
-              <p className="text-muted-foreground">Aucune transaction</p>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Upcoming Recurring */}
-        <Card className="bg-card border-border">
-          <CardHeader>
-            <CardTitle>Prochains prélèvements</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {nextRecurringTransactions.length > 0 ? (
-              <div className="space-y-3">
-                {nextRecurringTransactions.map((recurring) => {
-                  const isIncome = recurring.type === "income";
-                  const emoji = CATEGORY_EMOJIS[recurring.category] || "•";
-
-                  return (
-                    <div
-                      key={recurring.id}
-                      className="flex items-center justify-between py-2 text-sm border-b border-border last:border-0"
-                    >
-                      <div className="flex items-center gap-3 flex-1">
-                        <span className="text-lg">{emoji}</span>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-foreground truncate">
-                            {recurring.label}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {recurring.nextOccurrence}
-                          </p>
-                        </div>
-                      </div>
-                      <div
-                        className={`font-mono font-medium text-right whitespace-nowrap ml-2 ${
-                          isIncome ? "text-green-500" : "text-foreground"
-                        }`}
-                      >
-                        {isIncome ? "+" : "-"}
-                        {formatCurrency(recurring.amount)}
-                      </div>
-                    </div>
-                  );
-                })}
-                <Link
-                  href="/recurrents"
-                  className="inline-flex items-center text-sm text-indigo-500 hover:text-indigo-400 mt-4"
-                >
-                  Voir tout →
-                </Link>
-              </div>
-            ) : (
-              <p className="text-muted-foreground">Aucun prélèvement programmé</p>
-            )}
-          </CardContent>
-        </Card>
+      {/* Action buttons */}
+      <div className="flex justify-center gap-6">
+        <Link href="/depenses" className="flex flex-col items-center gap-2">
+          <div className="w-[52px] h-[52px] rounded-full bg-red-500 flex items-center justify-center">
+            <ArrowDownLeft className="w-5 h-5 text-white" />
+          </div>
+          <span className="text-xs text-muted-foreground">Dépense</span>
+        </Link>
+        <Link href="/recettes" className="flex flex-col items-center gap-2">
+          <div className="w-[52px] h-[52px] rounded-full bg-green-500 flex items-center justify-center">
+            <ArrowUpRight className="w-5 h-5 text-white" />
+          </div>
+          <span className="text-xs text-muted-foreground">Recette</span>
+        </Link>
+        <Link href="/previsionnel" className="flex flex-col items-center gap-2">
+          <div className="w-[52px] h-[52px] rounded-full bg-indigo-500 flex items-center justify-center">
+            <TrendingUp className="w-5 h-5 text-white" />
+          </div>
+          <span className="text-xs text-muted-foreground">Prévisions</span>
+        </Link>
       </div>
+
+      {/* Recent transactions */}
+      {lastTransactions.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-medium text-muted-foreground">Transactions récentes</h2>
+            <Link href="/depenses" className="text-xs text-indigo-500">Voir tout</Link>
+          </div>
+          <div className="rounded-2xl bg-card">
+            {lastTransactions.map((tx, idx) => {
+              const account = accounts.find((a) => a.id === tx.accountId);
+              const { icon: CatIcon, color } = getCategoryIcon(tx.category);
+              const isIncome = tx.type === "income";
+
+              return (
+                <div
+                  key={tx.id}
+                  className={`flex items-center gap-3 py-3.5 px-4 ${idx < lastTransactions.length - 1 ? "border-b border-white/5" : ""}`}
+                >
+                  <div
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: color + "20" }}
+                  >
+                    <CatIcon className="w-4.5 h-4.5" style={{ color }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{tx.description}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {formatDate(tx.date.toString())} {account && `· ${account.name}`}
+                    </p>
+                  </div>
+                  <span
+                    className={`font-mono text-sm font-medium whitespace-nowrap ${isIncome ? "text-green-500" : "text-foreground"}`}
+                  >
+                    {isIncome ? "+" : "-"}{formatCurrency(Math.abs(tx.amount))}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Upcoming recurring */}
+      {nextRecurringTransactions.length > 0 && (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-sm font-medium text-muted-foreground">Prochains prélèvements</h2>
+            <Link href="/recurrents" className="text-xs text-indigo-500">Voir tout</Link>
+          </div>
+          <div className="rounded-2xl bg-card">
+            {nextRecurringTransactions.map((recurring, idx) => {
+              const isIncome = recurring.type === "income";
+              const { icon: CatIcon, color } = getCategoryIcon(recurring.category);
+
+              return (
+                <div
+                  key={recurring.id}
+                  className={`flex items-center gap-3 py-3.5 px-4 ${idx < nextRecurringTransactions.length - 1 ? "border-b border-white/5" : ""}`}
+                >
+                  <div
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: color + "20" }}
+                  >
+                    <CatIcon className="w-4.5 h-4.5" style={{ color }} />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-foreground truncate">{recurring.label}</p>
+                    <p className="text-xs text-muted-foreground">{recurring.nextOccurrence}</p>
+                  </div>
+                  <span
+                    className={`font-mono text-sm font-medium whitespace-nowrap ${isIncome ? "text-green-500" : "text-foreground"}`}
+                  >
+                    {isIncome ? "+" : "-"}{formatCurrency(recurring.amount)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

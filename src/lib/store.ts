@@ -123,6 +123,38 @@ export function getTotalBalance(
   );
 }
 
+export function getAccountBalanceAtDate(
+  accounts: Account[],
+  transactions: Transaction[],
+  accountId: string,
+  date: Date
+): number {
+  const account = accounts.find((acc) => acc.id === accountId);
+  if (!account) return 0;
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+  const txTotal = transactions
+    .filter((tx) => tx.accountId === accountId && new Date(tx.date) <= endOfDay)
+    .reduce((sum, tx) => sum + tx.amount, 0);
+  return account.balance + txTotal;
+}
+
+export function getBalanceAtDate(
+  accounts: Account[],
+  transactions: Transaction[],
+  date: Date
+): number {
+  const endOfDay = new Date(date);
+  endOfDay.setHours(23, 59, 59, 999);
+  const filteredTx = transactions.filter((tx) => new Date(tx.date) <= endOfDay);
+  return accounts.reduce((sum, acc) => {
+    const txTotal = filteredTx
+      .filter((tx) => tx.accountId === acc.id)
+      .reduce((s, tx) => s + tx.amount, 0);
+    return sum + acc.balance + txTotal;
+  }, 0);
+}
+
 export function getMonthlyRecurringTotal(
   recurringTransactions: RecurringTransaction[],
   type: "expense" | "income"

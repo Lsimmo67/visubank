@@ -1,22 +1,21 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { Card } from "@/components/ui/card";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useFinanceStore, getTotalBalance, getAccountBalance } from "@/lib/store";
+import { useFinanceStore, getBalanceAtDate, getAccountBalanceAtDate } from "@/lib/store";
 import { formatCurrency } from "@/lib/utils/currency";
 import { AccountDialog } from "@/components/accounts/account-dialog";
+import { getAccountIcon } from "@/lib/icons";
 import { MoreVertical, Plus } from "lucide-react";
-import { Account, AccountType } from "@/lib/types";
+import { Account } from "@/lib/types";
 
-const ACCOUNT_TYPE_LABELS: Record<AccountType, string> = {
+const ACCOUNT_TYPE_LABELS: Record<string, string> = {
   checking: "Courant",
   savings: "Épargne",
   business: "Professionnel",
@@ -28,17 +27,14 @@ export default function ComptesPage() {
   const [editingAccount, setEditingAccount] = useState<Account | undefined>();
   const { accounts, transactions, deleteAccount } = useFinanceStore();
 
-  const totalBalance = useMemo(
-    () => getTotalBalance(accounts, transactions),
-    [accounts, transactions]
-  );
+  const now = new Date();
 
-  const accountBalances = useMemo(() => {
-    return accounts.map((account) => ({
-      ...account,
-      currentBalance: getAccountBalance(accounts, transactions, account.id),
-    }));
-  }, [accounts, transactions]);
+  const totalBalance = getBalanceAtDate(accounts, transactions, now);
+
+  const accountBalances = accounts.map((account) => ({
+    ...account,
+    currentBalance: getAccountBalanceAtDate(accounts, transactions, account.id, now),
+  }));
 
   const handleEditClick = (account: Account) => {
     setEditingAccount(account);
@@ -70,12 +66,13 @@ export default function ComptesPage() {
           className="bg-indigo-600 hover:bg-indigo-700 gap-2"
         >
           <Plus className="w-4 h-4" />
-          Nouveau compte
+          <span className="hidden sm:inline">Nouveau compte</span>
+          <span className="sm:hidden">Nouveau</span>
         </Button>
       </div>
 
       {accounts.length === 0 ? (
-        <Card className="p-12 text-center border-border">
+        <div className="rounded-2xl bg-card p-12 text-center">
           <p className="text-lg text-muted-foreground mb-4">
             Aucun compte créé pour le moment
           </p>
@@ -88,24 +85,62 @@ export default function ComptesPage() {
           >
             Créer mon premier compte
           </Button>
-        </Card>
+        </div>
       ) : (
         <>
-          <SummaryCard
-            totalBalance={totalBalance}
-            accountBalances={accountBalances}
-          />
+          {/* Summary - just total balance */}
+          <div className="text-center py-4">
+            <p className="text-sm text-muted-foreground mb-1">Solde total</p>
+            <p className="text-4xl font-mono font-bold">{formatCurrency(totalBalance)}</p>
+          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {accountBalances.map((account) => (
-              <AccountCard
-                key={account.id}
-                account={account}
-                currentBalance={account.currentBalance}
-                onEdit={() => handleEditClick(account)}
-                onDelete={() => handleDeleteClick(account.id)}
-              />
-            ))}
+          {/* Account cards - colored grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+            {accountBalances.map((account) => {
+              const AccountIcon = getAccountIcon(account.emoji);
+              return (
+                <div
+                  key={account.id}
+                  className="rounded-2xl p-4 relative group transition-transform hover:scale-[1.02]"
+                  style={{ backgroundColor: account.color }}
+                >
+                  {/* Dropdown */}
+                  <div className="absolute top-2 right-2">
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-white/70 hover:text-white hover:bg-white/20">
+                          <MoreVertical className="w-4 h-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="bg-zinc-900 border-white/10">
+                        <DropdownMenuItem onClick={() => handleEditClick(account)} className="cursor-pointer">
+                          Modifier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => handleDeleteClick(account.id)}
+                          className="cursor-pointer text-red-500"
+                        >
+                          Supprimer
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+
+                  <div className="flex items-center gap-2 mb-4">
+                    <div className="w-9 h-9 rounded-full bg-white/20 flex items-center justify-center">
+                      <AccountIcon className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold text-white truncate">{account.name}</p>
+                      <p className="text-xs text-white/60">{ACCOUNT_TYPE_LABELS[account.type]}</p>
+                    </div>
+                  </div>
+                  <p className="text-xl font-mono font-bold text-white">
+                    {formatCurrency(account.currentBalance)}
+                  </p>
+                </div>
+              );
+            })}
           </div>
         </>
       )}
@@ -116,114 +151,5 @@ export default function ComptesPage() {
         account={editingAccount}
       />
     </div>
-  );
-}
-
-interface SummaryCardProps {
-  totalBalance: number;
-  accountBalances: Array<Account & { currentBalance: number }>;
-}
-
-function SummaryCard({ totalBalance, accountBalances }: SummaryCardProps) {
-  return (
-    <Card className="p-6 border-border bg-card">
-      <div className="mb-6">
-        <p className="text-sm text-muted-foreground mb-2">Solde total</p>
-        <p className="text-4xl font-mono font-bold">
-          {formatCurrency(totalBalance)}
-        </p>
-      </div>
-
-      {accountBalances.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground mb-3">Répartition par compte</p>
-          <div className="flex h-2 rounded-full overflow-hidden bg-muted gap-0.5">
-            {accountBalances.map((account) => {
-              const percentage = totalBalance > 0 ? (account.currentBalance / totalBalance) * 100 : 0;
-              return (
-                <div
-                  key={account.id}
-                  style={{
-                    width: `${percentage}%`,
-                    backgroundColor: account.color,
-                  }}
-                  className="transition-all"
-                />
-              );
-            })}
-          </div>
-          <div className="flex flex-wrap gap-3 mt-3">
-            {accountBalances.map((account) => (
-              <div key={account.id} className="flex items-center gap-2 text-xs">
-                <div
-                  className="w-3 h-3 rounded-full"
-                  style={{ backgroundColor: account.color }}
-                />
-                <span className="text-muted-foreground">{account.name}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </Card>
-  );
-}
-
-interface AccountCardProps {
-  account: Account;
-  currentBalance: number;
-  onEdit: () => void;
-  onDelete: () => void;
-}
-
-function AccountCard({
-  account,
-  currentBalance,
-  onEdit,
-  onDelete,
-}: AccountCardProps) {
-  return (
-    <Card
-      className="p-5 border-l-4 transition-all hover:translate-y-[-2px] cursor-pointer border-border bg-card"
-      style={{ borderLeftColor: account.color }}
-    >
-      <div className="flex justify-between items-start mb-3">
-        <div className="flex items-center gap-3">
-          <span className="text-3xl">{account.emoji}</span>
-          <div>
-            <p className="font-semibold text-sm">{account.name}</p>
-            <Badge variant="secondary" className="text-xs mt-1">
-              {ACCOUNT_TYPE_LABELS[account.type]}
-            </Badge>
-          </div>
-        </div>
-
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-8 w-8 p-0">
-              <MoreVertical className="w-4 h-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="bg-muted border-border">
-            <DropdownMenuItem onClick={onEdit} className="cursor-pointer">
-              Modifier
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={onDelete}
-              className="cursor-pointer text-red-500"
-            >
-              Supprimer
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      <div className="mt-6">
-        <p className="text-xs text-muted-foreground mb-1">Solde</p>
-        <p className="text-2xl font-mono font-bold">
-          {formatCurrency(currentBalance)}
-        </p>
-      </div>
-    </Card>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useFinanceStore, getMonthlyRecurringTotal } from "@/lib/store";
-import { RecurringTransaction, Account } from "@/lib/types";
+import { RecurringTransaction } from "@/lib/types";
 import { formatCurrency } from "@/lib/utils/currency";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import {
 import { MoreVertical } from "lucide-react";
 import RecurringDialog from "@/components/recurring/recurring-dialog";
 import { getNextOccurrence, getFrequencyLabel } from "@/lib/utils/recurring";
+import { getCategoryIcon } from "@/lib/icons";
 
 export default function RecurrentsPage() {
   const {
@@ -64,18 +65,23 @@ export default function RecurrentsPage() {
   };
 
   const RecurringCard = ({ recurring }: { recurring: RecurringTransaction }) => {
-    const categoryEmoji = getCategoryEmoji(recurring.category);
+    const { icon: CatIcon, color } = getCategoryIcon(recurring.category);
 
     return (
-      <Card className="p-4 hover:shadow-lg transition-shadow">
+      <Card className="p-4 rounded-2xl hover:shadow-lg transition-shadow">
         <div className="flex justify-between items-start mb-3">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-lg">{categoryEmoji}</span>
-              <h3 className="font-semibold text-sm">{recurring.label}</h3>
+          <div className="flex items-center gap-3 flex-1">
+            <div
+              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+              style={{ backgroundColor: color + "20" }}
+            >
+              <CatIcon className="w-4.5 h-4.5" style={{ color }} />
             </div>
-            <div className="text-xs text-muted-foreground">
-              {getAccountName(recurring.accountId)}
+            <div className="flex-1 min-w-0">
+              <h3 className="font-semibold text-sm truncate">{recurring.label}</h3>
+              <div className="text-xs text-muted-foreground">
+                {getAccountName(recurring.accountId)}
+              </div>
             </div>
           </div>
           <DropdownMenu>
@@ -153,22 +159,20 @@ export default function RecurrentsPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-3 gap-4">
-        <Card className="p-6 bg-card border-border">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <Card className="p-6 rounded-2xl bg-card border-border">
           <div className="text-sm text-muted-foreground mb-1">Dépenses mensuelles</div>
           <div className="text-2xl font-bold text-red-600">
             {formatCurrency(monthlyExpenses)}
           </div>
         </Card>
-        <Card className="p-6 bg-card border-border">
+        <Card className="p-6 rounded-2xl bg-card border-border">
           <div className="text-sm text-muted-foreground mb-1">Revenus mensuels</div>
           <div className="text-2xl font-bold text-green-600">
             {formatCurrency(monthlyIncome)}
           </div>
         </Card>
-        <Card
-          className={`p-6 bg-card border-border`}
-        >
+        <Card className="p-6 rounded-2xl bg-card border-border">
           <div className="text-sm text-muted-foreground mb-1">Solde mensuel</div>
           <div
             className={`text-2xl font-bold ${
@@ -238,30 +242,4 @@ export default function RecurrentsPage() {
       />
     </div>
   );
-}
-
-function getCategoryEmoji(category: string): string {
-  const emojiMap: Record<string, string> = {
-    "Logement": "🏠",
-    "Transport": "🚗",
-    "Alimentation": "🍔",
-    "Énergie": "💡",
-    "Télécom": "📱",
-    "Loisirs": "🎭",
-    "Shopping": "👕",
-    "Santé": "🏥",
-    "Formation": "📚",
-    "Professionnel": "💼",
-    "Banque": "🏦",
-    "Abonnements": "📦",
-    "Salaire": "💼",
-    "Freelance": "🏢",
-    "Investissements": "💰",
-    "Loyers": "🏠",
-    "Cadeaux": "🎁",
-    "Remboursements": "💸",
-    "Plus-values": "📈",
-    "Autre": "❓",
-  };
-  return emojiMap[category] || "❓";
 }

@@ -1,10 +1,8 @@
 "use client";
 
 import { useFinanceStore } from "@/lib/store";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { v4 as uuidv4 } from "uuid";
+import { Download, Upload, Database, Trash2, TestTube, FileSpreadsheet, ChevronRight } from "lucide-react";
 
 export default function ParametresPage() {
   const {
@@ -78,9 +76,9 @@ export default function ParametresPage() {
     const livretId = uuidv4();
     const proId = uuidv4();
 
-    addAccount({ id: courantId, name: "Compte Courant", type: "checking", balance: 250000, color: "#6366F1", emoji: "🏦", createdAt: new Date() });
-    addAccount({ id: livretId, name: "Livret A", type: "savings", balance: 1500000, color: "#10B981", emoji: "💰", createdAt: new Date() });
-    addAccount({ id: proId, name: "Compte Pro", type: "business", balance: 500000, color: "#8B5CF6", emoji: "💼", createdAt: new Date() });
+    addAccount({ id: courantId, name: "Compte Courant", type: "checking", balance: 250000, color: "#6366F1", emoji: "landmark", createdAt: new Date() });
+    addAccount({ id: livretId, name: "Livret A", type: "savings", balance: 1500000, color: "#10B981", emoji: "piggy-bank", createdAt: new Date() });
+    addAccount({ id: proId, name: "Compte Pro", type: "business", balance: 500000, color: "#8B5CF6", emoji: "briefcase", createdAt: new Date() });
 
     const expenseItems = [
       { desc: "Carrefour", cat: "Alimentation", min: 2500, max: 15000 },
@@ -173,49 +171,90 @@ export default function ParametresPage() {
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Paramètres</h1>
 
-      <Card className="bg-card border-border p-6">
-        <h2 className="text-lg font-semibold mb-4">Exporter les données</h2>
-        <div className="flex gap-3">
-          <Button onClick={handleExportJSON} className="bg-accent-primary hover:bg-accent-primary/80">
-            Exporter en JSON
-          </Button>
-          <Button onClick={handleExportCSV} variant="outline">
-            Exporter en CSV
-          </Button>
+      {/* Export section */}
+      <div className="rounded-2xl bg-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-white/5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Export</p>
         </div>
-      </Card>
+        <button
+          onClick={handleExportJSON}
+          className="flex items-center gap-3 py-3.5 px-4 w-full border-b border-white/5 hover:bg-white/5 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full bg-indigo-500/20 flex items-center justify-center">
+            <Download className="w-4 h-4 text-indigo-500" />
+          </div>
+          <span className="flex-1 text-sm font-medium text-foreground text-left">Exporter en JSON</span>
+          <ChevronRight className="w-4 h-4 text-zinc-600" />
+        </button>
+        <button
+          onClick={handleExportCSV}
+          className="flex items-center gap-3 py-3.5 px-4 w-full hover:bg-white/5 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full bg-green-500/20 flex items-center justify-center">
+            <FileSpreadsheet className="w-4 h-4 text-green-500" />
+          </div>
+          <span className="flex-1 text-sm font-medium text-foreground text-left">Exporter en CSV</span>
+          <ChevronRight className="w-4 h-4 text-zinc-600" />
+        </button>
+      </div>
 
-      <Card className="bg-card border-border p-6">
-        <h2 className="text-lg font-semibold mb-4">Importer des données</h2>
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm text-muted-foreground mb-2">Importer un fichier JSON</label>
-            <input
-              type="file"
-              accept=".json"
-              onChange={handleImportJSON}
-              className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-lg file:border-0 file:bg-accent-primary file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-accent-primary/80 file:cursor-pointer"
-            />
+      {/* Import section */}
+      <div className="rounded-2xl bg-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-white/5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Import</p>
+        </div>
+        <label className="flex items-center gap-3 py-3.5 px-4 w-full hover:bg-white/5 transition-colors cursor-pointer">
+          <div className="w-9 h-9 rounded-full bg-cyan-500/20 flex items-center justify-center">
+            <Upload className="w-4 h-4 text-cyan-500" />
+          </div>
+          <span className="flex-1 text-sm font-medium text-foreground text-left">Importer un fichier JSON</span>
+          <ChevronRight className="w-4 h-4 text-zinc-600" />
+          <input
+            type="file"
+            accept=".json"
+            onChange={handleImportJSON}
+            className="hidden"
+          />
+        </label>
+      </div>
+
+      {/* Data section */}
+      <div className="rounded-2xl bg-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-white/5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Données</p>
+        </div>
+        <div className="flex items-center gap-3 py-3.5 px-4 border-b border-white/5">
+          <div className="w-9 h-9 rounded-full bg-zinc-500/20 flex items-center justify-center">
+            <Database className="w-4 h-4 text-zinc-400" />
+          </div>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-foreground">Statistiques</p>
+            <p className="text-xs text-muted-foreground">
+              {accounts.length} comptes · {transactions.length} transactions · {recurringTransactions.length} récurrents
+            </p>
           </div>
         </div>
-      </Card>
-
-      <Separator />
-
-      <Card className="bg-card border-border p-6">
-        <h2 className="text-lg font-semibold mb-2">Données</h2>
-        <p className="text-sm text-muted-foreground mb-4">
-          {accounts.length} comptes, {transactions.length} transactions, {recurringTransactions.length} récurrents
-        </p>
-        <div className="flex gap-3">
-          <Button onClick={handleGenerateTestData} className="bg-positive hover:bg-positive/80">
-            Générer des données de test
-          </Button>
-          <Button onClick={handleReset} variant="destructive">
-            Réinitialiser les données
-          </Button>
-        </div>
-      </Card>
+        <button
+          onClick={handleGenerateTestData}
+          className="flex items-center gap-3 py-3.5 px-4 w-full border-b border-white/5 hover:bg-white/5 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full bg-green-500/20 flex items-center justify-center">
+            <TestTube className="w-4 h-4 text-green-500" />
+          </div>
+          <span className="flex-1 text-sm font-medium text-foreground text-left">Générer des données de test</span>
+          <ChevronRight className="w-4 h-4 text-zinc-600" />
+        </button>
+        <button
+          onClick={handleReset}
+          className="flex items-center gap-3 py-3.5 px-4 w-full hover:bg-white/5 transition-colors"
+        >
+          <div className="w-9 h-9 rounded-full bg-red-500/20 flex items-center justify-center">
+            <Trash2 className="w-4 h-4 text-red-500" />
+          </div>
+          <span className="flex-1 text-sm font-medium text-red-500 text-left">Réinitialiser les données</span>
+          <ChevronRight className="w-4 h-4 text-zinc-600" />
+        </button>
+      </div>
     </div>
   );
 }

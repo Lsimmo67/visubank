@@ -9,19 +9,24 @@ export function calculateForecast(
   lowBalanceThreshold: number = 200000 // 2000€ in cents
 ): ForecastDay[] {
   // 1. Calculate initial balance
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
   const filteredAccounts = accountFilter
     ? accounts.filter(a => a.id === accountFilter)
     : accounts;
 
   let currentBalance = filteredAccounts.reduce((sum, acc) => {
     const txTotal = transactions
-      .filter(tx => (!accountFilter || tx.accountId === acc.id) && tx.accountId === acc.id)
+      .filter(tx => {
+        if (tx.accountId !== acc.id) return false;
+        const txDate = new Date(tx.date);
+        txDate.setHours(0, 0, 0, 0);
+        return txDate <= today;
+      })
       .reduce((s, tx) => s + tx.amount, 0);
     return sum + acc.balance + txTotal;
   }, 0);
-
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
 
   const activeRecurring = recurringTransactions.filter(r =>
     r.isActive && (!accountFilter || r.accountId === accountFilter)
@@ -56,12 +61,11 @@ export function calculateForecast(
     }
 
     // Check future one-time transactions for this date
-    // (transactions with date >= today)
     const dayTransactions = transactions.filter(tx => {
       const txDate = new Date(tx.date);
       txDate.setHours(0, 0, 0, 0);
       return txDate.getTime() === date.getTime() &&
-        date.getTime() > today.getTime() &&
+        txDate.getTime() > today.getTime() &&
         (!accountFilter || tx.accountId === accountFilter);
     });
 
@@ -75,7 +79,7 @@ export function calculateForecast(
       });
       if (tx.type === "income") dayIncome += Math.abs(tx.amount);
       else dayExpense += Math.abs(tx.amount);
-      // Don't add to currentBalance again, it's already counted in initial balance
+      currentBalance += tx.amount;
     }
 
     result.push({
@@ -91,7 +95,7 @@ export function calculateForecast(
   return result;
 }
 
-function isRecurringOnDate(recurring: RecurringTransaction, date: Date): boolean {
+export function isRecurringOnDate(recurring: RecurringTransaction, date: Date): boolean {
   const start = new Date(recurring.startDate);
   start.setHours(0, 0, 0, 0);
   if (date < start) return false;
@@ -120,5 +124,7 @@ function isRecurringOnDate(recurring: RecurringTransaction, date: Date): boolean
     case "yearly": {
       return date.getMonth() === start.getMonth() && date.getDate() === (recurring.dayOfMonth ?? start.getDate());
     }
+    default:
+      return false;
   }
 }
