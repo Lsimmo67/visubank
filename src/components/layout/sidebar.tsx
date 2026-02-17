@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { useFinanceStore, getBalanceAtDate } from "@/lib/store";
 import { formatCurrency } from "@/lib/utils/currency";
+import { SyncIndicator } from "@/components/layout/sync-indicator";
 import {
   LayoutDashboard,
   Wallet,
@@ -66,8 +67,11 @@ export function Sidebar() {
         })}
       </nav>
 
-      {/* Solde total en bas */}
-      <div className="border-t border-border p-4">
+      {/* Sync + Solde total en bas */}
+      <div className="border-t border-border p-4 space-y-3">
+        <div className="flex justify-end">
+          <SyncIndicator />
+        </div>
         <SoldeTotal />
       </div>
     </aside>

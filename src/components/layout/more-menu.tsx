@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { ChevronRight, Receipt, Repeat, CalendarDays, Settings } from "lucide-react";
+import { ChevronRight, Wallet, Receipt, Repeat, CalendarDays, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
+  { name: "Comptes", href: "/comptes", icon: Wallet, color: "bg-indigo-500/20 text-indigo-500" },
   { name: "Recettes", href: "/recettes", icon: Receipt, color: "bg-green-500/20 text-green-500" },
   { name: "Récurrents", href: "/recurrents", icon: Repeat, color: "bg-violet-500/20 text-violet-500" },
   { name: "Calendrier", href: "/calendrier", icon: CalendarDays, color: "bg-cyan-500/20 text-cyan-500" },

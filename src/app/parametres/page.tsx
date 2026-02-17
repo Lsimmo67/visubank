@@ -1,8 +1,14 @@
 "use client";
 
 import { useFinanceStore } from "@/lib/store";
+import { useAuth } from "@/lib/supabase/auth";
+import { useSupabaseSync } from "@/lib/supabase/use-sync";
+import { SyncIndicator } from "@/components/layout/sync-indicator";
 import { v4 as uuidv4 } from "uuid";
-import { Download, Upload, Database, Trash2, TestTube, FileSpreadsheet, ChevronRight } from "lucide-react";
+import { useState } from "react";
+import { Download, Upload, Database, Trash2, TestTube, FileSpreadsheet, ChevronRight, LogIn, LogOut, User, Mail, Lock, UserPlus, Loader2 } from "lucide-react";
+
+type AuthMode = "login" | "signup" | "magic-link";
 
 export default function ParametresPage() {
   const {
@@ -14,6 +20,49 @@ export default function ParametresPage() {
     addRecurring,
     resetAll,
   } = useFinanceStore();
+
+  const { user, signUp, signIn, signInWithMagicLink, signOut } = useAuth();
+  const { isSyncing, syncError } = useSupabaseSync();
+  const [authMode, setAuthMode] = useState<AuthMode>("login");
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+  const [loginSent, setLoginSent] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!loginEmail.trim()) return;
+    setLoginLoading(true);
+    setLoginError(null);
+    setConfirmMessage(null);
+
+    if (authMode === "magic-link") {
+      const { error } = await signInWithMagicLink(loginEmail.trim());
+      setLoginLoading(false);
+      if (error) setLoginError(error);
+      else setLoginSent(true);
+      return;
+    }
+
+    if (authMode === "signup") {
+      if (loginPassword.length < 6) {
+        setLoginLoading(false);
+        setLoginError("Le mot de passe doit contenir au moins 6 caractères");
+        return;
+      }
+      const { error } = await signUp(loginEmail.trim(), loginPassword);
+      setLoginLoading(false);
+      if (error) setLoginError(error);
+      else setConfirmMessage("Compte créé ! Vérifiez votre email pour confirmer.");
+      return;
+    }
+
+    const { error } = await signIn(loginEmail.trim(), loginPassword);
+    setLoginLoading(false);
+    if (error) setLoginError(error);
+  };
 
   const handleExportJSON = () => {
     const data = { accounts, transactions, recurringTransactions, exportDate: new Date().toISOString() };
@@ -170,6 +219,121 @@ export default function ParametresPage() {
   return (
     <div className="space-y-6">
       <h1 className="text-3xl font-bold">Paramètres</h1>
+
+      {/* Account / Sync section */}
+      <div className="rounded-2xl bg-card overflow-hidden">
+        <div className="px-4 py-3 border-b border-white/5">
+          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Compte</p>
+        </div>
+
+        {user ? (
+          <>
+            <div className="flex items-center gap-3 py-3.5 px-4 border-b border-white/5">
+              <div className="w-9 h-9 rounded-full bg-indigo-500/20 flex items-center justify-center">
+                <User className="w-4 h-4 text-indigo-500" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">{user.email}</p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <SyncIndicator />
+                  {syncError && <span className="text-xs text-red-500">{syncError}</span>}
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={signOut}
+              className="flex items-center gap-3 py-3.5 px-4 w-full hover:bg-white/5 transition-colors"
+            >
+              <div className="w-9 h-9 rounded-full bg-red-500/20 flex items-center justify-center">
+                <LogOut className="w-4 h-4 text-red-500" />
+              </div>
+              <span className="flex-1 text-sm font-medium text-red-500 text-left">Se déconnecter</span>
+              <ChevronRight className="w-4 h-4 text-zinc-600" />
+            </button>
+          </>
+        ) : loginSent ? (
+          <div className="py-6 px-4 text-center space-y-2">
+            <p className="text-sm font-medium text-green-500">Vérifiez votre email</p>
+            <p className="text-xs text-muted-foreground">Un lien de connexion a été envoyé à {loginEmail}</p>
+            <button onClick={() => { setLoginSent(false); setAuthMode("login"); }} className="text-xs text-indigo-400">Retour</button>
+          </div>
+        ) : confirmMessage ? (
+          <div className="py-6 px-4 text-center space-y-2">
+            <p className="text-sm font-medium text-green-500">Compte créé</p>
+            <p className="text-xs text-muted-foreground">{confirmMessage}</p>
+            <button onClick={() => { setConfirmMessage(null); setAuthMode("login"); setLoginPassword(""); }} className="text-xs text-indigo-400">Se connecter</button>
+          </div>
+        ) : (
+          <form onSubmit={handleLogin} className="p-4 space-y-3">
+            <div className="rounded-xl bg-background overflow-hidden">
+              <div className="flex items-center gap-2 px-3 py-2 border-b border-white/5">
+                <Mail className="w-4 h-4 text-muted-foreground shrink-0" />
+                <input
+                  type="email"
+                  value={loginEmail}
+                  onChange={(e) => setLoginEmail(e.target.value)}
+                  placeholder="votre@email.com"
+                  className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                  required
+                />
+              </div>
+              {authMode !== "magic-link" && (
+                <div className="flex items-center gap-2 px-3 py-2">
+                  <Lock className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <input
+                    type="password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="Mot de passe"
+                    className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                    required
+                    minLength={6}
+                  />
+                </div>
+              )}
+            </div>
+            {loginError && <p className="text-xs text-red-500">{loginError}</p>}
+            <button
+              type="submit"
+              disabled={loginLoading || !loginEmail.trim()}
+              className="w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-2.5 px-4 text-sm font-medium text-white transition-colors"
+            >
+              {loginLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : authMode === "signup" ? (
+                <>
+                  <UserPlus className="w-4 h-4" />
+                  Créer mon compte
+                </>
+              ) : authMode === "magic-link" ? (
+                <>
+                  <Mail className="w-4 h-4" />
+                  Envoyer le lien magique
+                </>
+              ) : (
+                <>
+                  <LogIn className="w-4 h-4" />
+                  Se connecter
+                </>
+              )}
+            </button>
+            <div className="flex flex-col items-center gap-1.5">
+              {authMode === "login" && (
+                <>
+                  <button type="button" onClick={() => { setAuthMode("signup"); setLoginError(null); }} className="text-xs text-indigo-400">Créer un compte</button>
+                  <button type="button" onClick={() => { setAuthMode("magic-link"); setLoginError(null); setLoginPassword(""); }} className="text-xs text-muted-foreground">Lien magique</button>
+                </>
+              )}
+              {authMode === "signup" && (
+                <button type="button" onClick={() => { setAuthMode("login"); setLoginError(null); }} className="text-xs text-indigo-400">Déjà un compte ? Se connecter</button>
+              )}
+              {authMode === "magic-link" && (
+                <button type="button" onClick={() => { setAuthMode("login"); setLoginError(null); }} className="text-xs text-indigo-400">Connexion avec mot de passe</button>
+              )}
+            </div>
+          </form>
+        )}
+      </div>
 
       {/* Export section */}
       <div className="rounded-2xl bg-card overflow-hidden">

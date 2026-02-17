@@ -19,6 +19,7 @@ interface FinanceStore {
   updateRecurring: (id: string, updates: Partial<RecurringTransaction>) => void;
   deleteRecurring: (id: string) => void;
   resetAll: () => void;
+  _replaceAll: (data: { accounts: Account[]; transactions: Transaction[]; recurringTransactions: RecurringTransaction[] }) => void;
 }
 
 export const useFinanceStore = create<FinanceStore>()(
@@ -92,6 +93,13 @@ export const useFinanceStore = create<FinanceStore>()(
 
       resetAll: () =>
         set({ accounts: [], transactions: [], recurringTransactions: [] }),
+
+      _replaceAll: (data) =>
+        set({
+          accounts: data.accounts,
+          transactions: data.transactions,
+          recurringTransactions: data.recurringTransactions,
+        }),
     }),
     {
       name: "stras-finance-storage",
