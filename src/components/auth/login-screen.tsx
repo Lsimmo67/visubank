@@ -50,7 +50,15 @@ export function LoginScreen({ onSkip }: { onSkip: () => void }) {
     // login
     const { error: err } = await signIn(email.trim(), password);
     setLoading(false);
-    if (err) setError(err);
+    if (err) {
+      if (err.toLowerCase().includes("email not confirmed")) {
+        setConfirmMessage("Votre email n'est pas encore confirmé. Vérifiez votre boîte de réception (et les spams).");
+      } else if (err.toLowerCase().includes("invalid login credentials")) {
+        setError("Email ou mot de passe incorrect. Si vous venez de créer votre compte, confirmez d'abord votre email.");
+      } else {
+        setError(err);
+      }
+    }
   };
 
   return (

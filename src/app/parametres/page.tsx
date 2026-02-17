@@ -61,7 +61,15 @@ export default function ParametresPage() {
 
     const { error } = await signIn(loginEmail.trim(), loginPassword);
     setLoginLoading(false);
-    if (error) setLoginError(error);
+    if (error) {
+      if (error.toLowerCase().includes("email not confirmed")) {
+        setConfirmMessage("Votre email n'est pas encore confirmé. Vérifiez votre boîte de réception.");
+      } else if (error.toLowerCase().includes("invalid login credentials")) {
+        setLoginError("Email ou mot de passe incorrect. Si vous venez de créer votre compte, confirmez d'abord votre email.");
+      } else {
+        setLoginError(error);
+      }
+    }
   };
 
   const handleExportJSON = () => {
