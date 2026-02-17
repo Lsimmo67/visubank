@@ -1,0 +1,221 @@
+"use client";
+
+import { useFinanceStore } from "@/lib/store";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { v4 as uuidv4 } from "uuid";
+
+export default function ParametresPage() {
+  const {
+    accounts,
+    transactions,
+    recurringTransactions,
+    addAccount,
+    addTransaction,
+    addRecurring,
+    resetAll,
+  } = useFinanceStore();
+
+  const handleExportJSON = () => {
+    const data = { accounts, transactions, recurringTransactions, exportDate: new Date().toISOString() };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `stras-finance-${new Date().toISOString().split("T")[0]}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportCSV = () => {
+    const lines = ["Date;Description;Montant;Catégorie;Type;Compte"];
+    transactions.forEach((tx) => {
+      const acc = accounts.find((a) => a.id === tx.accountId);
+      const amount = (tx.amount / 100).toFixed(2).replace(".", ",");
+      lines.push(`${new Date(tx.date).toLocaleDateString("fr-FR")};${tx.description};${amount};${tx.category};${tx.type};${acc?.name || ""}`);
+    });
+    const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `stras-finance-${new Date().toISOString().split("T")[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportJSON = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = JSON.parse(event.target?.result as string);
+        if (!window.confirm(`Importer ${data.accounts?.length || 0} comptes, ${data.transactions?.length || 0} transactions et ${data.recurringTransactions?.length || 0} récurrents ?`)) return;
+        useFinanceStore.setState({
+          accounts: data.accounts || [],
+          transactions: data.transactions || [],
+          recurringTransactions: data.recurringTransactions || [],
+        });
+        alert("Données importées avec succès");
+      } catch {
+        alert("Erreur lors de l'import");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const handleReset = () => {
+    if (!window.confirm("Supprimer toutes les données ? Cette action est irréversible.")) return;
+    resetAll();
+  };
+
+  const handleGenerateTestData = () => {
+    if (accounts.length > 0 && !window.confirm("Des données existent déjà. Ajouter les données de test ?")) return;
+
+    const courantId = uuidv4();
+    const livretId = uuidv4();
+    const proId = uuidv4();
+
+    addAccount({ id: courantId, name: "Compte Courant", type: "checking", balance: 250000, color: "#6366F1", emoji: "🏦", createdAt: new Date() });
+    addAccount({ id: livretId, name: "Livret A", type: "savings", balance: 1500000, color: "#10B981", emoji: "💰", createdAt: new Date() });
+    addAccount({ id: proId, name: "Compte Pro", type: "business", balance: 500000, color: "#8B5CF6", emoji: "💼", createdAt: new Date() });
+
+    const expenseItems = [
+      { desc: "Carrefour", cat: "Alimentation", min: 2500, max: 15000 },
+      { desc: "Boulangerie", cat: "Alimentation", min: 300, max: 1500 },
+      { desc: "Essence Total", cat: "Transport", min: 4000, max: 9000 },
+      { desc: "SNCF", cat: "Transport", min: 1500, max: 8000 },
+      { desc: "Uber", cat: "Transport", min: 800, max: 3500 },
+      { desc: "Restaurant Le Petit Zinc", cat: "Loisirs", min: 2000, max: 6000 },
+      { desc: "Cinéma UGC", cat: "Loisirs", min: 1000, max: 2500 },
+      { desc: "Pharmacie", cat: "Santé", min: 500, max: 4000 },
+      { desc: "Zara", cat: "Shopping", min: 3000, max: 12000 },
+      { desc: "Amazon", cat: "Abonnements", min: 1000, max: 8000 },
+      { desc: "Ikea", cat: "Logement", min: 2000, max: 15000 },
+      { desc: "Bricorama", cat: "Logement", min: 1500, max: 5000 },
+    ];
+
+    const incomeItems = [
+      { desc: "Virement client A", cat: "Freelance", min: 50000, max: 200000, accountId: proId },
+      { desc: "Remboursement Sécu", cat: "Remboursements", min: 1500, max: 5000, accountId: courantId },
+      { desc: "Vente Leboncoin", cat: "Plus-values", min: 2000, max: 10000, accountId: courantId },
+    ];
+
+    const now = new Date();
+    for (let i = 0; i < 40; i++) {
+      const daysAgo = Math.floor(Math.random() * 90);
+      const date = new Date(now);
+      date.setDate(date.getDate() - daysAgo);
+      const item = expenseItems[Math.floor(Math.random() * expenseItems.length)];
+      const amount = item.min + Math.floor(Math.random() * (item.max - item.min));
+      addTransaction({
+        id: uuidv4(),
+        accountId: courantId,
+        description: item.desc,
+        amount: -amount,
+        category: item.cat,
+        type: "expense",
+        date,
+        createdAt: date,
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      const daysAgo = Math.floor(Math.random() * 90);
+      const date = new Date(now);
+      date.setDate(date.getDate() - daysAgo);
+      const item = incomeItems[Math.floor(Math.random() * incomeItems.length)];
+      const amount = item.min + Math.floor(Math.random() * (item.max - item.min));
+      addTransaction({
+        id: uuidv4(),
+        accountId: item.accountId,
+        description: item.desc,
+        amount: amount,
+        category: item.cat,
+        type: "income",
+        date,
+        createdAt: date,
+      });
+    }
+
+    const startDate = new Date().toISOString().split("T")[0];
+    const recurringData: Array<{ label: string; amount: number; category: string; type: "expense" | "income"; dayOfMonth: number }> = [
+      { label: "Loyer", amount: 120000, category: "Logement", type: "expense", dayOfMonth: 1 },
+      { label: "Salaire", amount: 320000, category: "Salaire", type: "income", dayOfMonth: 28 },
+      { label: "EDF", amount: 8500, category: "Énergie", type: "expense", dayOfMonth: 5 },
+      { label: "Free Mobile + Box", amount: 3500, category: "Télécom", type: "expense", dayOfMonth: 10 },
+      { label: "Spotify", amount: 1000, category: "Abonnements", type: "expense", dayOfMonth: 15 },
+      { label: "Assurance Auto", amount: 4500, category: "Transport", type: "expense", dayOfMonth: 20 },
+      { label: "Freelance mensuel", amount: 150000, category: "Freelance", type: "income", dayOfMonth: 25 },
+      { label: "Épargne automatique", amount: 20000, category: "Banque", type: "expense", dayOfMonth: 30 },
+    ];
+
+    recurringData.forEach((r) => {
+      addRecurring({
+        accountId: courantId,
+        type: r.type,
+        amount: r.amount,
+        label: r.label,
+        category: r.category,
+        frequency: "monthly",
+        startDate,
+        isActive: true,
+        dayOfMonth: r.dayOfMonth,
+      });
+    });
+
+    alert("Données de test générées !");
+  };
+
+  return (
+    <div className="space-y-6">
+      <h1 className="text-3xl font-bold">Paramètres</h1>
+
+      <Card className="bg-card border-border p-6">
+        <h2 className="text-lg font-semibold mb-4">Exporter les données</h2>
+        <div className="flex gap-3">
+          <Button onClick={handleExportJSON} className="bg-accent-primary hover:bg-accent-primary/80">
+            Exporter en JSON
+          </Button>
+          <Button onClick={handleExportCSV} variant="outline">
+            Exporter en CSV
+          </Button>
+        </div>
+      </Card>
+
+      <Card className="bg-card border-border p-6">
+        <h2 className="text-lg font-semibold mb-4">Importer des données</h2>
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm text-muted-foreground mb-2">Importer un fichier JSON</label>
+            <input
+              type="file"
+              accept=".json"
+              onChange={handleImportJSON}
+              className="block w-full text-sm text-muted-foreground file:mr-4 file:rounded-lg file:border-0 file:bg-accent-primary file:px-4 file:py-2 file:text-sm file:font-medium file:text-white hover:file:bg-accent-primary/80 file:cursor-pointer"
+            />
+          </div>
+        </div>
+      </Card>
+
+      <Separator />
+
+      <Card className="bg-card border-border p-6">
+        <h2 className="text-lg font-semibold mb-2">Données</h2>
+        <p className="text-sm text-muted-foreground mb-4">
+          {accounts.length} comptes, {transactions.length} transactions, {recurringTransactions.length} récurrents
+        </p>
+        <div className="flex gap-3">
+          <Button onClick={handleGenerateTestData} className="bg-positive hover:bg-positive/80">
+            Générer des données de test
+          </Button>
+          <Button onClick={handleReset} variant="destructive">
+            Réinitialiser les données
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
