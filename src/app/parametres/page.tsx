@@ -6,7 +6,7 @@ import { useSupabaseSync } from "@/lib/supabase/use-sync";
 import { SyncIndicator } from "@/components/layout/sync-indicator";
 import { v4 as uuidv4 } from "uuid";
 import { useState } from "react";
-import { Download, Upload, Database, Trash2, TestTube, FileSpreadsheet, ChevronRight, LogIn, LogOut, User, Mail, Lock, UserPlus, Loader2 } from "lucide-react";
+import { Download, Upload, Database, Trash2, TestTube, FileSpreadsheet, ChevronRight, LogIn, LogOut, User, Mail, Lock, UserPlus, Loader2, KeyRound, Check } from "lucide-react";
 
 type AuthMode = "login" | "signup" | "magic-link";
 
@@ -21,7 +21,7 @@ export default function ParametresPage() {
     resetAll,
   } = useFinanceStore();
 
-  const { user, signUp, signIn, signInWithMagicLink, signOut } = useAuth();
+  const { user, signUp, signIn, signInWithMagicLink, updatePassword, signOut } = useAuth();
   const { isSyncing, syncError } = useSupabaseSync();
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [loginEmail, setLoginEmail] = useState("");
@@ -30,6 +30,24 @@ export default function ParametresPage() {
   const [loginSent, setLoginSent] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
+  const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) { setPasswordError("Minimum 6 caractères"); return; }
+    if (newPassword !== newPasswordConfirm) { setPasswordError("Les mots de passe ne correspondent pas"); return; }
+    setPasswordLoading(true);
+    setPasswordError(null);
+    const { error } = await updatePassword(newPassword);
+    setPasswordLoading(false);
+    if (error) { setPasswordError(error); }
+    else { setPasswordSuccess(true); setNewPassword(""); setNewPasswordConfirm(""); setTimeout(() => { setPasswordSuccess(false); setShowPasswordChange(false); }, 2000); }
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -248,6 +266,66 @@ export default function ParametresPage() {
                 </div>
               </div>
             </div>
+            {/* Change password */}
+            {showPasswordChange ? (
+              <form onSubmit={handleChangePassword} className="p-4 border-b border-white/5 space-y-3">
+                <div className="rounded-xl bg-background overflow-hidden">
+                  <div className="flex items-center gap-2 px-3 py-2 border-b border-white/5">
+                    <Lock className="w-4 h-4 text-muted-foreground shrink-0" />
+                    <input
+                      type="password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Nouveau mot de passe"
+                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                  <div className="flex items-center gap-2 px-3 py-2">
+                    <Lock className="w-4 h-4 text-muted-foreground shrink-0" />
+                    <input
+                      type="password"
+                      value={newPasswordConfirm}
+                      onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                      placeholder="Confirmer le mot de passe"
+                      className="flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground/50"
+                      required
+                      minLength={6}
+                    />
+                  </div>
+                </div>
+                {passwordError && <p className="text-xs text-red-500">{passwordError}</p>}
+                {passwordSuccess && <p className="text-xs text-green-500 flex items-center gap-1"><Check className="w-3 h-3" /> Mot de passe modifié</p>}
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowPasswordChange(false); setNewPassword(""); setNewPasswordConfirm(""); setPasswordError(null); }}
+                    className="flex-1 rounded-xl bg-background py-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    Annuler
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={passwordLoading}
+                    className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 py-2 text-sm font-medium text-white transition-colors"
+                  >
+                    {passwordLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Enregistrer"}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                onClick={() => setShowPasswordChange(true)}
+                className="flex items-center gap-3 py-3.5 px-4 w-full border-b border-white/5 hover:bg-white/5 transition-colors"
+              >
+                <div className="w-9 h-9 rounded-full bg-amber-500/20 flex items-center justify-center">
+                  <KeyRound className="w-4 h-4 text-amber-500" />
+                </div>
+                <span className="flex-1 text-sm font-medium text-foreground text-left">Changer le mot de passe</span>
+                <ChevronRight className="w-4 h-4 text-zinc-600" />
+              </button>
+            )}
             <button
               onClick={signOut}
               className="flex items-center gap-3 py-3.5 px-4 w-full hover:bg-white/5 transition-colors"
